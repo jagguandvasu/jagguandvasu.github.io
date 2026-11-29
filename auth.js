@@ -134,6 +134,31 @@
   });
 })();
 
+
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  window.addEventListener('load', async () => {
+    try {
+      const registration = await navigator.serviceWorker.register('./sw.js');
+
+      console.log("Service worker registration successful:", registration.scope);
+
+      console.log("Service worker states:", {
+        active: registration.active?.state,
+        waiting: registration.waiting?.state,
+        installing: registration.installing?.state
+      });
+
+      const readyRegistration = await navigator.serviceWorker.ready;
+
+      console.log("Service worker ready:", readyRegistration.scope);
+
+      console.log(
+        "Current page controller:",
+        navigator.serviceWorker.controller?.scriptURL || "No controller yet"
+      );
+
+    } catch (error) {
+      console.error("Service worker registration failed:", error);
+    }
+  });
 }
