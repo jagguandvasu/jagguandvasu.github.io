@@ -53,7 +53,7 @@
       };
       checkAndScroll();
     }
-  
+  }
   
   async function loadPrivateWorld() {
     
