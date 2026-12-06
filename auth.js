@@ -53,21 +53,6 @@
       };
       checkAndScroll();
     }
-    
-    if (!hash || hash === "#") return;
-    
-    const targetId = hash.slice(1);
-    const target = document.getElementById(targetId);
-    
-    if (target) {
-      target.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
-      });
-    } else {
-      console.warn("Requested section was not found:", targetId);
-    }
-  }
   
   
   async function loadPrivateWorld() {
