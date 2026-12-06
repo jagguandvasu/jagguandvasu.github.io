@@ -31,7 +31,28 @@
   
   // Open the requested private section after login.
   function scrollToRequestedSection() {
-    const hash = decodeURIComponent(window.location.hash || "");
+    const targetId = decodedURIComponent(window.location.hash.slice(1));
+    if (!targetId) return;
+    let attempts = 0;
+    const checkAndScroll = () => {
+      const target = document.getElementById(targetId);
+      if (target){
+        target.scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+        return;
+        attepmts++;
+
+        if (attempts <20){
+          setTimeout(checkAndScroll, 250);
+        }
+        else{
+          console.warn("Section not found: ", targetId);
+        }
+      };
+      checkAndScroll();
+    }
     
     if (!hash || hash === "#") return;
     
