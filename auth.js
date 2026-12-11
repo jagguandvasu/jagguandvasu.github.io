@@ -27,6 +27,134 @@
     if (error) throw error;
     return data;
   }
+
+  const legalObjectUrls = [];
+
+  function clearLegalObjectUrls() {
+    legalObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    legalObjectUrls.length = 0;
+  }
+
+  async function fetchLegalAsset(path) {
+    const blob = await privateFile(path);
+    const url = URL.createObjectURL(blob);
+    legalObjectUrls.push(url);
+    return url;
+  }
+
+  async function loadLegalPage(pageName) {
+    const mainHTML = await privateFile("site/site.html");
+    const mainParsed = new DOMParser().parseFromString(
+      await mainHTML.text(),
+      "text/html"
+    );
+
+    const legalBlob = await privateFile("site/legal/" + pageName);
+    const legalParsed = new DOMParser().parseFromString(
+      await legalBlob.text(),
+      "text/html"
+    );
+
+    clearLegalObjectUrls();
+
+    // Load images and media from legal/assets/
+    for (const el of legalParsed.querySelectorAll("[src]")) {
+      const raw = el.getAttribute("src") || "";
+
+      if (
+        raw.startsWith("assets/") ||
+        raw.startsWith("./assets/")
+      ) {
+        const cleanPath = raw.replace(/^\.?\//, "");
+        el.setAttribute(
+          "src",
+          await fetchLegalAsset("site/legal/" + cleanPath)
+        );
+      }
+    }
+
+    // Load the page's own stylesheet if it references one.
+    for (const link of legalParsed.querySelectorAll('link[rel="stylesheet"]')) {
+      const href = link.getAttribute("href") || "";
+
+      if (href.startsWith("assets/") || href.startsWith("./assets/")) {
+        const cleanPath = href.replace(/^\.?\//, "");
+        link.href = await fetchLegalAsset("site/legal/" + cleanPath);
+      }
+    }
+
+    // Keep scripts from executing inside injected private content.
+    legalParsed.querySelectorAll("script").forEach(script => script.remove());
+
+    const back = document.createElement("button");
+    back.type = "button";
+    back.textContent = "← Back to Our Little World";
+    back.className = "legal-back-button";
+
+    back.addEventListener("click", async () => {
+      clearLegalObjectUrls();
+      const htmlBlob = await privateFile("site/site.html");
+      const parsed = new DOMParser().parseFromString(
+        await htmlBlob.text(),
+        "text/html"
+      );
+
+      const nodes = [...parsed.body.children].filter(
+        node => node.tagName !== "SCRIPT"
+      );
+
+      // Restore private images/music URLs for the main page.
+      for (const node of nodes) {
+        const assets = [];
+        if (node.matches?.("[src]")) assets.push(node);
+        assets.push(...(node.querySelectorAll?.("[src]") || []));
+
+        for (const el of assets) {
+          const raw = el.getAttribute("src") || "";
+          const path = raw.replace(/^\.?\//, "");
+
+          if (!path.startsWith("images/") && !path.startsWith("music/")) {
+            continue;
+          }
+
+          const blob = await privateFile("site/" + path);
+          const url = URL.createObjectURL(blob);
+          (window.__vasuPrivateObjectUrls || []).push(url);
+          el.setAttribute("src", url);
+        }
+      }
+
+      privateContent.replaceChildren(...nodes);
+      window.location.hash = "";
+      window.location.reload();
+    });
+
+    privateContent.replaceChildren(back, ...legalParsed.body.childNodes);
+    privateContent.hidden = false;
+    loginPanel.hidden = true;
+    logoutButton.hidden = false;
+    message.textContent = "";
+  }
+
+  privateContent.addEventListener("click", async event => {
+    const link = event.target.closest("a[href]");
+    if (!link) return;
+
+    const href = link.getAttribute("href");
+
+    if (href === "legal/terms.html" || href === "legal/policy.html") {
+      event.preventDefault();
+
+      try {
+        await loadLegalPage(
+          href.endsWith("terms.html") ? "terms.html" : "policy.html"
+        );
+      } catch (error) {
+        console.error("Legal page loading error:", error);
+        message.textContent = "Unable to open legal page. Please try again.";
+      }
+    }
+  });
   
   
   // Open the requested private section after login.
@@ -168,6 +296,7 @@ function scrollToRequestedSection() {
     loginPanel.hidden = false;
     logoutButton.hidden = true;
     (window.__vasuPrivateObjectUrls || []).forEach(URL.revokeObjectURL);
+clearLegalObjectUrls();
     window.__vasuPrivateObjectUrls = [];
     location.reload();
   });
